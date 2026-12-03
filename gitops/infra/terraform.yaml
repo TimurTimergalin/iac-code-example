@@ -1,0 +1,50 @@
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: demo
+  namespace: flux-system
+spec:
+  interval: 2m
+  approvePlan: auto
+  destroyResourcesOnDeletion: false
+  path: ./infra
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  backendConfig:
+    customConfiguration: |
+      backend "s3" {
+        endpoints = {
+          s3 = "https://storage.yandexcloud.net"
+        }
+        bucket                      = "timurtimergalin-iac-demo-tfstate"
+        key                         = "infra/terraform.tfstate"
+        region                      = "ru-central1"
+        skip_region_validation      = true
+        skip_credentials_validation = true
+        skip_requesting_account_id  = true
+        skip_s3_checksum            = true
+      }
+  backendConfigsFrom:
+    - kind: Secret
+      name: terraform-s3-backend
+      keys:
+        - AWS_ACCESS_KEY_ID
+        - AWS_SECRET_ACCESS_KEY
+  fileMappings:
+    - location: workspace
+      path: yc-sa-key.json
+      secretRef:
+        name: yc-sa-key
+        key: key.json
+    - location: workspace
+      path: terraform.tfvars
+      secretRef:
+        name: yc-tfvars
+        key: terraform.tfvars
+    - location: home
+      path: .tofurc
+      secretRef:
+        name: tofu-cli-config
+        key: tofurc
