@@ -36,20 +36,6 @@ def set_image(values: pathlib.Path, repository: str, tag: str) -> None:
     values.write_text("\n".join(lines) + "\n")
 
 
-def attach_sync(dest: pathlib.Path, sync: pathlib.Path) -> None:
-    flux = dest / "clusters" / "minikube" / "flux-system"
-    kustomization = flux / "kustomization.yaml"
-    if not kustomization.is_file():
-        return
-    shutil.copyfile(sync, flux / "sync.yaml")
-    text = kustomization.read_text()
-    if "sync.yaml" not in text:
-        if not text.endswith("\n"):
-            text += "\n"
-        text += "- sync.yaml\n"
-        kustomization.write_text(text)
-
-
 def main() -> None:
     if len(sys.argv) != 4:
         raise SystemExit("usage: publish_config.py DEST IMAGE_REPOSITORY IMAGE_TAG")
@@ -59,7 +45,6 @@ def main() -> None:
     for name in ("infra", "charts", "gitops"):
         copy_tree(root / name, dest / name)
     set_image(dest / "charts" / "web" / "values.yaml", repository, tag)
-    attach_sync(dest, root / "gitops" / "sync.yaml")
 
 
 if __name__ == "__main__":

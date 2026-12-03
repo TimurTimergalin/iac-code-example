@@ -34,11 +34,16 @@ jobs:
           docker build --build-arg "APP_VERSION=$tag" -t "cr.yandex/${REGISTRY}/web:${tag}" app
           docker push "cr.yandex/${REGISTRY}/web:${tag}"
 
-      - uses: actions/checkout@v4
-        with:
-          repository: TimurTimergalin/iac-config-example
-          token: ${{ secrets.CONFIG_REPO_TOKEN }}
-          path: config
+      - name: Prepare config repo
+        env:
+          TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+          if ! git clone --branch main https://github.com/TimurTimergalin/iac-config-example.git config; then
+            mkdir -p config
+            git -C config init -b main
+            git -C config remote add origin https://github.com/TimurTimergalin/iac-config-example.git
+          fi
 
       - name: Publish desired state
         env:

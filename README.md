@@ -23,6 +23,6 @@ OpenTofu в Yandex Cloud создаёт бакет для стейта, сеть
 scripts/bootstrap.sh
 ```
 
-Дальше вручную запустите workflow `release`: он пушит образ в `cr.yandex/<registry-id>/web` и коммитит желаемое состояние. `flux bootstrap` один раз добавляет в конфиг-репозиторий только `clusters/minikube/flux-system/`.
+Flux ставится в кластер скриптом `scripts/install-flux.sh`: `flux install` и `flux/source.yaml`. В конфиг-репозиторий эта установка не пишется. Дальше вручную запустите workflow `release`: он пушит образ в `cr.yandex/<registry-id>/web` и коммитит желаемое состояние.
 
 Секреты Actions репозитория кода: `YC_SA_KEY`, `YC_REGISTRY_ID`, `CONFIG_REPO_TOKEN`.
