@@ -1,0 +1,7 @@
+image:
+  repository: cr.yandex/change-me/web
+  tag: pending
+  pullPolicy: IfNotPresent
+pullSecret: ycr
+service:
+  nodePort: 30080

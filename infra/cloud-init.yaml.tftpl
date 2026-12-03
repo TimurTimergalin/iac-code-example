@@ -1,0 +1,61 @@
+#cloud-config
+package_update: true
+packages:
+  - docker.io
+  - conntrack
+  - socat
+  - curl
+  - ca-certificates
+users:
+  - name: ubuntu
+    groups: sudo
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    ssh_authorized_keys:
+      - "${ssh_public_key}"
+write_files:
+  - path: /opt/iac/start-minikube.sh
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -euxo pipefail
+      exec > >(tee -a /var/log/iac-minikube.log) 2>&1
+      if ! command -v kubectl >/dev/null 2>&1; then
+        curl -fsSL -o /usr/local/bin/kubectl https://dl.k8s.io/release/v1.32.9/bin/linux/amd64/kubectl
+        chmod 755 /usr/local/bin/kubectl
+      fi
+      if ! command -v minikube >/dev/null 2>&1; then
+        curl -fsSL -o /usr/local/bin/minikube https://github.com/kubernetes/minikube/releases/download/v1.36.0/minikube-linux-amd64
+        chmod 755 /usr/local/bin/minikube
+      fi
+      if ! command -v helm >/dev/null 2>&1; then
+        curl -fsSL https://get.helm.sh/helm-v3.18.4-linux-amd64.tar.gz | tar -xz -C /tmp
+        install /tmp/linux-amd64/helm /usr/local/bin/helm
+      fi
+      if ! command -v flux >/dev/null 2>&1; then
+        curl -fsSL https://github.com/fluxcd/flux2/releases/download/v2.7.2/flux_2.7.2_linux_amd64.tar.gz | tar -xz -C /tmp
+        install /tmp/flux /usr/local/bin/flux
+      fi
+      systemctl enable --now docker
+      usermod -aG docker ubuntu || true
+      install -d -o ubuntu -g ubuntu /home/ubuntu/.kube /home/ubuntu/.minikube
+      if ! sudo -u ubuntu -H minikube status >/dev/null 2>&1; then
+        sudo -u ubuntu -H minikube start --driver=docker --cpus=2 --memory=3584 --disk-size=10000mb --ports=30080:30080
+      fi
+      sudo -u ubuntu -H minikube update-context
+  - path: /etc/systemd/system/minikube.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Minikube
+      After=docker.service network-online.target
+      Wants=network-online.target
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/opt/iac/start-minikube.sh
+      TimeoutStartSec=0
+      [Install]
+      WantedBy=multi-user.target
+runcmd:
+  - systemctl enable --now minikube.service

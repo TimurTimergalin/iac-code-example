@@ -1,0 +1,65 @@
+name: release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require secrets
+        env:
+          REGISTRY: ${{ secrets.YC_REGISTRY_ID }}
+          KEY: ${{ secrets.YC_SA_KEY }}
+          TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+        run: |
+          test -n "$REGISTRY" || { echo "Set secret YC_REGISTRY_ID"; exit 1; }
+          test -n "$KEY" || { echo "Set secret YC_SA_KEY"; exit 1; }
+          test -n "$TOKEN" || { echo "Set secret CONFIG_REPO_TOKEN"; exit 1; }
+
+      - name: Build and push image
+        env:
+          YC_SA_KEY: ${{ secrets.YC_SA_KEY }}
+          REGISTRY: ${{ secrets.YC_REGISTRY_ID }}
+        run: |
+          echo "$YC_SA_KEY" | docker login --username json_key --password-stdin cr.yandex
+          tag="sha-${GITHUB_SHA::7}"
+          echo "tag=$tag" >> "$GITHUB_ENV"
+          docker build --build-arg "APP_VERSION=$tag" -t "cr.yandex/${REGISTRY}/web:${tag}" app
+          docker push "cr.yandex/${REGISTRY}/web:${tag}"
+
+      - name: Prepare config repo
+        env:
+          TOKEN: ${{ secrets.CONFIG_REPO_TOKEN }}
+        run: |
+          git config --global url."https://x-access-token:${TOKEN}@github.com/".insteadOf "https://github.com/"
+          if ! git clone --branch main https://github.com/TimurTimergalin/iac-config-example.git config; then
+            mkdir -p config
+            git -C config init -b main
+            git -C config remote add origin https://github.com/TimurTimergalin/iac-config-example.git
+          fi
+
+      - name: Publish desired state
+        env:
+          REGISTRY: ${{ secrets.YC_REGISTRY_ID }}
+        run: |
+          python3 scripts/publish_config.py config "cr.yandex/${REGISTRY}/web" "$tag"
+
+      - name: Commit config repo
+        working-directory: config
+        run: |
+          git config user.name "iac-release"
+          git config user.email "iac-release@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "config repo already matches this release"
+            exit 0
+          fi
+          git commit -m "deploy web ${tag}"
+          git push
