@@ -7,6 +7,7 @@ PAGE = f"""<!DOCTYPE html>
 <head><meta charset="utf-8"><title>iac-demo</title></head>
 <body>
 <h1>iac-demo</h1>
+<p>Страница из pull request.</p>
 <p>version {VERSION}</p>
 </body>
 </html>
